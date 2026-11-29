@@ -123,7 +123,7 @@ export function request(state) {
       let isNew = state.changed;
       const addressMiss = `${state.type} キャッシュは空または期限切れです。`;
       if (state.scenario !== 'delegation') {
-        activities.push({ actor: 'フルサービスリゾルバー', text: `${addressMiss}同じ権威サーバーに ${state.type} を問い合わせます。` });
+        activities.push({ actor: 'フルサービスリゾルバー', text: `${addressMiss}権威サーバーに ${state.type} を問い合わせます。` });
       } else {
         const cachedDelegation = valid(state.resolverDelegation, state.time);
         const authority = cachedDelegation ? state.resolverDelegation.value : (state.changed ? 'new' : 'old');

@@ -106,19 +106,22 @@ test('cache status and its corresponding action are in the same activity', () =>
 });
 
 test('address change does not mention parent delegation', () => {
-  const state = createSimulation('address');
-  change(state);
-  request(state);
-  advance(state, TTL.address);
-  clearBrowser(state);
-  request(state);
-
-  assert.ok(state.activities.some(activity =>
-    activity.actor === 'フルサービスリゾルバー' &&
-    /キャッシュは空または期限切れです/.test(activity.text) &&
-    /同じ権威サーバーに A を問い合わせます/.test(activity.text)
-  ));
-  assert.ok(state.activities.every(({ actor, text }) => !/親ゾーン|委任|[旧新]権威サーバー/.test(`${actor} ${text}`)));
+  for (const type of ['A', 'AAAA']) {
+    const state = createSimulation('address', type);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      request(state);
+      assert.ok(state.activities.some(activity =>
+        activity.actor === 'フルサービスリゾルバー' &&
+        activity.text === `${type} キャッシュは空または期限切れです。権威サーバーに ${type} を問い合わせます。`
+      ));
+      assert.ok(state.activities.every(({ actor, text }) => !/親ゾーン|委任|[旧新]権威サーバー/.test(`${actor} ${text}`)));
+      if (attempt === 0) {
+        change(state);
+        advance(state, TTL.address);
+        clearBrowser(state);
+      }
+    }
+  }
 });
 
 test('delegation mode pairs address cache status with authority delegation', () => {
