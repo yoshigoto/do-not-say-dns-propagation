@@ -104,8 +104,9 @@
 
       <section class="bottom-grid">
         <div class="event-panel">
-          <div class="panel-heading"><div><div class="section-label"><span>03</span> 何が起きた？</div><h2>アクティビティ <span> / ACTIVITY LOG</span></h2></div><span class="log-badge">● LIVE</span></div>
-          <ol id="events" aria-live="polite"></ol>
+          <div class="panel-heading"><div><div class="section-label"><span>03</span> 何が起きた？</div><h2 id="activity-heading">アクティビティ <span> / ACTIVITY LOG</span></h2></div><span class="log-badge">● LIVE</span></div>
+          <p class="activity-note">時刻はシミュレーション内の経過時間です。リセットや選択の切り替えで履歴は消去されます。</p>
+          <div id="events" role="log" aria-labelledby="activity-heading" tabindex="0"></div>
         </div>
       </section>
     </section>

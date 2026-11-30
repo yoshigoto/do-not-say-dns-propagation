@@ -239,6 +239,11 @@ test('negative cache continues to return NXDOMAIN after a record is added until 
       'ブラウザー', 'フルサービスリゾルバー', '権威サーバー', 'フルサービスリゾルバー'
     ]);
 
+    request(state);
+    assert.equal(state.changed, false);
+    assert.equal(state.result.reason, 'negative-cache');
+    assert.equal(state.cacheUsed, 'resolver-negative');
+
     change(state);
     clearBrowser(state);
     request(state);
@@ -257,4 +262,45 @@ test('negative cache continues to return NXDOMAIN after a record is added until 
       actor === '権威サーバー' && text.includes(`${type} ${ADDRESSES[type].new}`)
     ));
   }
+});
+
+test('positive caches are used normally after the negative cache expires', () => {
+  const state = createSimulation('negative');
+  request(state);
+  change(state);
+  advance(state, TTL.negative);
+  request(state);
+
+  clearHttp(state);
+  request(state);
+  assert.equal(state.cacheUsed, 'browser-dns');
+  assert.ok(state.activities.every(({ actor, text }) =>
+    actor === 'ブラウザー' && !text.includes('問い合わせます')
+  ));
+
+  clearBrowser(state);
+  request(state);
+  assert.equal(state.cacheUsed, 'resolver-address');
+  assert.equal(state.activities.filter(({ text }) => text.includes('問い合わせます')).length, 1);
+});
+
+test('activity history preserves operation order, timestamps and the original request trace', () => {
+  const state = createSimulation();
+  request(state);
+  change(state);
+  advance(state, TTL.address);
+  request(state);
+
+  assert.deepEqual(state.history.map(({ time, action }) => [time, action]), [
+    [0, '準備完了'],
+    [0, 'サイトにアクセス'],
+    [0, '設定を変更'],
+    [TTL.address, `時間を進める (+${TTL.address}秒)`],
+    [TTL.address, 'サイトにアクセス']
+  ]);
+  assert.ok(state.history[1].activities.some(({ text }) => text.includes(ADDRESSES.A.old)));
+  assert.ok(state.history.at(-1).activities.some(({ text }) => text.includes(ADDRESSES.A.new)));
+
+  const reset = createSimulation(state.scenario, state.type);
+  assert.deepEqual(reset.history.map(({ time, action }) => [time, action]), [[0, '準備完了']]);
 });
