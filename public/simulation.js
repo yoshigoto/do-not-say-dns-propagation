@@ -5,19 +5,21 @@ export const ADDRESSES = {
 };
 
 export function createSimulation(scenario = 'address', type = 'A') {
-  return {
+  const state = {
     scenario, type, time: 0, changed: false,
     browserDns: null, browserHttp: null, resolverAddress: null, resolverDelegation: null, resolverNegative: null,
     result: null, cacheUsed: null,
-    events: ['準備完了。まず「サイトにアクセス」を押してキャッシュを作りましょう。'],
-    activities: [{ actor: 'シミュレーター', text: '準備完了。まず「サイトにアクセス」を押してキャッシュを作りましょう。' }]
+    history: []
   };
+  setActivities(state, '準備完了', [{ actor: 'シミュレーター', text: 'まず「サイトにアクセス」を押してキャッシュを作りましょう。' }]);
+  return state;
 }
 
-function setActivities(state, activities, cacheUsed = null) {
+function setActivities(state, action, activities, cacheUsed = null) {
   state.activities = activities;
   state.events = activities.map(activity => activity.text);
   state.cacheUsed = cacheUsed;
+  state.history.push({ time: state.time, action, activities });
 }
 
 function valid(entry, time) {
@@ -31,7 +33,7 @@ export function remaining(entry, time) {
 export function change(state) {
   if (state.changed) return;
   state.changed = true;
-  setActivities(state, [{
+  setActivities(state, state.scenario === 'negative' ? `${state.type} レコードを追加` : '設定を変更', [{
     actor: 'DNS 管理者',
     text: state.scenario === 'address'
       ? `Web サーバーの IP アドレスの変更に合わせ、権威サーバーの ${state.type} リソースレコードを更新しました。既存のキャッシュは書き換わりません。`
@@ -43,7 +45,7 @@ export function change(state) {
 
 export function advance(state, seconds) {
   state.time += seconds;
-  setActivities(state, [{
+  setActivities(state, `時間を進める (+${seconds}秒)`, [{
     actor: '利用者',
     text: `シミュレーションの時計を ${seconds} 秒進めました。期限切れのキャッシュは必要に応じて次のアクセス時に再取得されます。`
   }]);
@@ -52,7 +54,7 @@ export function advance(state, seconds) {
 export function clearBrowser(state) {
   state.browserDns = null;
   state.browserHttp = null;
-  setActivities(state, [{
+  setActivities(state, 'ブラウザーのキャッシュを消去', [{
     actor: '利用者',
     text: 'ブラウザーの DNS キャッシュと HTTP キャッシュを消去しました。フルサービスリゾルバーのキャッシュには影響しません。'
   }]);
@@ -60,43 +62,22 @@ export function clearBrowser(state) {
 
 export function clearHttp(state) {
   state.browserHttp = null;
-  setActivities(state, [{
+  setActivities(state, 'HTTP キャッシュのみ消去', [{
     actor: '利用者',
     text: 'ブラウザーの HTTP キャッシュだけを消去しました。DNS キャッシュには影響しません。'
   }]);
 }
 
 export function request(state) {
+  const action = 'サイトにアクセス';
   const activities = [];
   if (valid(state.browserHttp, state.time)) {
     state.result = { ...state.browserHttp.value, source: 'HTTP キャッシュ', reason: 'http' };
-    setActivities(state, [{
+    setActivities(state, action, [{
       actor: 'ブラウザー',
       text: 'HTTP キャッシュが有効です。DNS 問い合わせやサーバーへの通信をせず、保存されたページを表示しました。'
     }], 'browser-http');
     return;
-  }
-
-  if (state.scenario === 'negative') {
-    activities.push({ actor: 'ブラウザー', text: 'HTTP キャッシュは空または期限切れです。名前解決のためフルサービスリゾルバーに問い合わせます。' });
-    if (valid(state.resolverNegative, state.time)) {
-      state.result = { notFound: true, source: 'フルサービスリゾルバー', reason: 'negative-cache' };
-      activities.push({ actor: 'フルサービスリゾルバー', text: `ネガティブキャッシュが有効です。保存されている「ドメイン名が存在しない（NXDOMAIN）」という応答をブラウザーに返しました。残り ${remaining(state.resolverNegative, state.time)} 秒です。` });
-      setActivities(state, activities, 'resolver-negative');
-      return;
-    }
-
-    if (!state.changed) {
-      activities.push({ actor: 'フルサービスリゾルバー', text: 'ネガティブキャッシュは空または期限切れです。権威サーバーに問い合わせます。' });
-      activities.push({ actor: '権威サーバー', text: '問い合わせられたドメイン名は存在しません。NXDOMAIN と SOA 情報を返しました。' });
-      state.resolverNegative = { value: 'NXDOMAIN', expires: state.time + TTL.negative };
-      activities.push({ actor: 'フルサービスリゾルバー', text: `NXDOMAIN 応答をネガティブキャッシュに ${TTL.negative} 秒間保存し、ブラウザーに返しました。` });
-      state.result = { notFound: true, source: '権威サーバー', reason: 'authoritative-nxdomain' };
-      setActivities(state, activities);
-      return;
-    }
-
-    state.resolverNegative = null;
   }
 
   let address;
@@ -112,7 +93,20 @@ export function request(state) {
   } else {
     const text = `${httpMiss}DNS キャッシュも空または期限切れです。フルサービスリゾルバーに問い合わせます。`;
     activities.push({ actor: 'ブラウザー', text });
-    if (valid(state.resolverAddress, state.time)) {
+    if (state.scenario === 'negative' && valid(state.resolverNegative, state.time)) {
+      state.result = { notFound: true, source: 'フルサービスリゾルバー', reason: 'negative-cache' };
+      activities.push({ actor: 'フルサービスリゾルバー', text: `ネガティブキャッシュが有効です。保存されている「ドメイン名が存在しない（NXDOMAIN）」という応答をブラウザーに返しました。残り ${remaining(state.resolverNegative, state.time)} 秒です。` });
+      setActivities(state, action, activities, 'resolver-negative');
+      return;
+    } else if (state.scenario === 'negative' && !state.changed) {
+      activities.push({ actor: 'フルサービスリゾルバー', text: 'ネガティブキャッシュは空または期限切れです。権威サーバーに問い合わせます。' });
+      activities.push({ actor: '権威サーバー', text: '問い合わせられたドメイン名は存在しません。NXDOMAIN と SOA 情報を返しました。' });
+      state.resolverNegative = { value: 'NXDOMAIN', expires: state.time + TTL.negative };
+      activities.push({ actor: 'フルサービスリゾルバー', text: `NXDOMAIN 応答をネガティブキャッシュに ${TTL.negative} 秒間保存し、ブラウザーに返しました。` });
+      state.result = { notFound: true, source: '権威サーバー', reason: 'authoritative-nxdomain' };
+      setActivities(state, action, activities);
+      return;
+    } else if (valid(state.resolverAddress, state.time)) {
       address = state.resolverAddress.value;
       cacheReason = 'resolver';
       cacheUsed = 'resolver-address';
@@ -123,6 +117,7 @@ export function request(state) {
       let isNew = state.changed;
       const addressMiss = `${state.type} キャッシュは空または期限切れです。`;
       if (state.scenario !== 'delegation') {
+        state.resolverNegative = null;
         activities.push({ actor: 'フルサービスリゾルバー', text: `${addressMiss}権威サーバーに ${state.type} を問い合わせます。` });
       } else {
         const cachedDelegation = valid(state.resolverDelegation, state.time);
@@ -154,5 +149,5 @@ export function request(state) {
   state.browserHttp = { value: { address, page }, expires: state.time + TTL.browserHttp };
   const text = `Web サーバーの IP アドレス ${address} に接続し、${pageAge}ページを取得しました。このページを HTTP キャッシュに ${TTL.browserHttp} 秒間保存します。`;
   activities.push({ actor: 'ブラウザー', text });
-  setActivities(state, activities, cacheUsed);
+  setActivities(state, action, activities, cacheUsed);
 }
