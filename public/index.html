@@ -125,7 +125,7 @@
         <p><strong>03 / TTL と実際の挙動</strong>IP アドレスのリソースレコードの TTL は 120 秒、委任情報は 180 秒、ネガティブキャッシュは 120 秒、ブラウザー DNS キャッシュは 30 秒、HTTP キャッシュは 90 秒に固定しています。ネガティブキャッシュは権威サーバーの NXDOMAIN 応答に含まれる SOA 情報を使う仕組みを、120 秒として簡略化しています。ブラウザー DNS キャッシュも、リゾルバーから受け取った応答の残り TTL にかかわらず 30 秒とし、時間は 30 秒単位で進めます。そのため、リゾルバーの期限を越えてブラウザーのキャッシュが残るケースは画面操作では再現できません。</p>
         <p><strong>04 / 実際の環境</strong>ネガティブキャッシュではフルサービスリゾルバーの NXDOMAIN キャッシュのみを扱い、ブラウザー側の失敗結果キャッシュは再現しません。HTTP キャッシュが有効な間は DNS 問い合わせを行いませんが、実際にはブラウザーや OS のキャッシュ、既存の通信接続の再利用なども影響します。キャッシュや TTL の扱いは実装や設定によって異なります。実運用で権威サーバーを移転する際は、新サーバーのゾーンデータを整え、旧・新サーバーが同じ応答を返す期間を設け、親ゾーンの委任情報や必要なグルーレコードも考慮してください。</p>
       </div>
-      <p>DNS 用語は <a href="https://jprs.jp/glossary/">JPRS 用語辞典</a> と <a href="https://www.rfc-editor.org/rfc/rfc9499.html">RFC 9499: DNS Terminology</a> を参考にしています。</p>
+      <p>※DNS 用語は <a href="https://jprs.jp/glossary/">JPRS 用語辞典</a> と <a href="https://www.rfc-editor.org/rfc/rfc9499.html">RFC 9499: DNS Terminology</a> を参考にしています。</p>
     </section>
   </main>
   <footer class="footer">
