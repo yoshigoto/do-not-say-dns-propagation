@@ -41,7 +41,7 @@
           <div class="scenario-list" role="group" aria-label="シナリオ">
             <button class="scenario" data-scenario="address" aria-pressed="true"><span class="scenario-icon">↗</span><span><strong>Web サーバーの IP アドレスの変更</strong><small>同じ権威サーバーの A / AAAA を更新</small></span><span class="scenario-arrow">↗</span></button>
             <button class="scenario" data-scenario="delegation" aria-pressed="false"><span class="scenario-icon">⇄</span><span><strong>権威サーバーの移転</strong><small>親ゾーンの委任情報を変更</small></span><span class="scenario-arrow">↗</span></button>
-            <button class="scenario" data-scenario="negative" aria-pressed="false"><span class="scenario-icon">?</span><span><strong>ネガティブキャッシュ</strong><small>レコード追加前の NXDOMAIN をキャッシュ</small></span><span class="scenario-arrow">↗</span></button>
+            <button class="scenario" data-scenario="negative" aria-pressed="false"><span class="scenario-icon">?</span><span><strong>新しいサイトを公開したのに開けない</strong><small>公開前にアクセスした名前を使う場合</small></span><span class="scenario-arrow">↗</span></button>
           </div>
           <div class="record-options">
             <div class="record-label">レコードタイプ <span>RECORD TYPE</span></div>
@@ -113,7 +113,7 @@
     <section class="details">
       <h2>このデモのしくみ <span> / BEHIND THE SCENES</span></h2>
       <div class="detail-grid">
-        <p><strong>01 / シナリオ</strong>IP アドレス変更では、同じ権威サーバー上の A / AAAA リソースレコードを更新します。権威サーバー移転では親ゾーンの NS リソースレコードを変更します。フルサービスリゾルバーが古い委任先をキャッシュしていれば、その期限が切れるまで旧サーバーへ問い合わせることがあります。ネガティブキャッシュでは、A / AAAA レコードを追加する前にアクセスして NXDOMAIN 応答を保存し、期限切れ後の問い合わせで追加したレコードを取得します。</p>
+        <p><strong>01 / シナリオ</strong>IP アドレス変更では、同じ権威サーバー上の A / AAAA リソースレコードを更新します。権威サーバー移転では親ゾーンの NS リソースレコードを変更します。フルサービスリゾルバーが古い委任先をキャッシュしていれば、その期限が切れるまで旧サーバーへ問い合わせることがあります。「新しいサイトを公開したのに開けない」では、まだ存在しない名前にアクセスして NXDOMAIN（名前が存在しないという応答）をネガティブキャッシュに保存します。その後 A / AAAA レコードを追加しても、キャッシュの期限が切れるまでは NXDOMAIN が返り、期限切れ後の問い合わせで追加したレコードを取得します。</p>
         <p><strong>02 / キャッシュの流れ</strong>フルサービスリゾルバーは DNS 応答や委任先を、ブラウザーは DNS 応答や HTTP のページをキャッシュします。HTTP キャッシュが有効なら DNS 問い合わせやサーバーへの通信をせずにページを表示します。HTTP キャッシュが使えない場合は、ブラウザーの DNS キャッシュ、次にフルサービスリゾルバーのキャッシュを確認し、必要なら権威サーバーへ問い合わせます。設定を変更しても既存のキャッシュは書き換わりません。</p>
         <p><strong>03 / 画面の見方</strong>キャッシュのパネルでは残り時間、期限切れ、未保存・消去後の「なし」を確認できます。「サイトにアクセス」を押すと、実際に使ったキャッシュの行にオレンジの印が付きます。HTTP キャッシュでページを表示した場合は、DNS の状態にかかわらず HTTP の行だけに印が付きます。設定変更の結果は権威サーバーのパネルに、処理主体ごとの DNS 応答やキャッシュ保存、ページ取得はアクティビティに表示されます。</p>
         <p><strong>04 / キャッシュの消去</strong>「HTTP キャッシュのみ消去」はブラウザーの HTTP キャッシュだけを消去し、DNS キャッシュには影響しません。「ブラウザーのキャッシュを消去」はブラウザーの HTTP / DNS キャッシュを消去しますが、フルサービスリゾルバーのキャッシュは残ります。時間を進めてアクセスを繰り返すと、各キャッシュの期限切れ後に応答が再取得される様子を確認できます。</p>

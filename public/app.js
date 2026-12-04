@@ -34,12 +34,12 @@ function render() {
   const isNegative = state.scenario === 'negative';
   $('#scenario-title').textContent = isAddress
     ? 'Web サーバーの IP アドレスの変更'
-    : isDelegation ? '権威サーバーの移転' : 'ネガティブキャッシュ';
+    : isDelegation ? '権威サーバーの移転' : '新しいサイトを公開したのに開けない';
   $('#scenario-description').textContent = isAddress
     ? 'Web サーバーの IP アドレスを変更し、同じ権威サーバー上の A / AAAA リソースレコードを更新します。'
     : isDelegation
       ? '親ゾーンの NS リソースレコードを変更します。この例では旧権威サーバーが古い応答、新権威サーバーが新しい応答を返します。'
-      : 'まだ存在しないドメイン名にアクセスし、NXDOMAIN 応答がキャッシュされる様子を確認します。';
+      : '公開前にアクセスしたサイトが、DNS レコードの追加後もすぐに開けない場合を試します。';
   $('#resolver-description').textContent = isAddress
     ? '名前解決結果をキャッシュ'
     : isDelegation ? '名前解決結果と委任情報をキャッシュ' : '名前解決結果と NXDOMAIN をキャッシュ';
