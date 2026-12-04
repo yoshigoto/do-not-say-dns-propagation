@@ -70,7 +70,7 @@ function render() {
   $('#record-description').textContent = isAddress
     ? ''
     : isDelegation
-      ? '変更するのは親ゾーンの NS リソースレコードです。上の A / AAAA は移転時に変更するリソースレコードではなく、旧・新権威サーバーが返す応答の例です。このデモでは委任とグルーレコードを 1 つのキャッシュとして扱い、旧権威サーバーが古い応答を返し続ける場合を示します。'
+      ? '変更するのは親ゾーンの NS リソースレコードです。上の A / AAAA は移転時に変更するリソースレコードではなく、旧・新権威サーバーが返す応答の例です。強調表示は親ゾーンの現在の委任先を示し、古い委任先のキャッシュが使われる場合もあります。このデモでは委任とグルーレコードを 1 つのキャッシュとして扱い、旧権威サーバーが古い応答を返し続ける場合を示します。'
       : `「${state.type} レコードを追加する」前は、このドメイン名は存在しません。権威サーバーの NXDOMAIN 応答に含まれる SOA 情報を使ったネガティブキャッシュを、このデモでは ${TTL.negative} 秒として簡略化しています。ブラウザー側の失敗結果キャッシュは扱いません。`;
   renderRecordDisplay(isAddress);
   comparison.clients.forEach((client, index) => renderVisitor(client, visitorPanels[index]));
@@ -222,6 +222,13 @@ function renderRecordDisplay(isAddress) {
     const statusLabel = document.createElement('small');
     statusLabel.textContent = status;
     row.append(typeLabel, addressLabel, statusLabel);
+    if (!isAddress && status === (state.changed ? '新権威' : '旧権威')) {
+      row.classList.add('delegation-current');
+      const badge = document.createElement('small');
+      badge.className = 'delegation-current-badge';
+      badge.textContent = '親ゾーンの現在の委任先';
+      row.append(badge);
+    }
     return row;
   }));
 }
