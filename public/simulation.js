@@ -15,6 +15,26 @@ export function createSimulation(scenario = 'address', type = 'A') {
   return state;
 }
 
+export function createComparison(scenario = 'address', type = 'A') {
+  const clients = [createSimulation(scenario, type), createSimulation(scenario, type)];
+  return { clients, history: [clients[0].history[0]] };
+}
+
+export function sharedAction(comparison, action, ...args) {
+  const historyLength = comparison.clients[0].history.length;
+  for (const client of comparison.clients) action(client, ...args);
+  if (comparison.clients[0].history.length > historyLength) {
+    comparison.history.push(comparison.clients[0].history.at(-1));
+  }
+}
+
+export function clientAction(comparison, index, action) {
+  const client = comparison.clients[index];
+  action(client);
+  const entry = client.history.at(-1);
+  comparison.history.push({ ...entry, action: `利用者 ${index === 0 ? 'A' : 'B'}: ${entry.action}` });
+}
+
 function setActivities(state, action, activities, cacheUsed = null) {
   state.activities = activities;
   state.events = activities.map(activity => activity.text);
@@ -28,6 +48,81 @@ function valid(entry, time) {
 
 export function remaining(entry, time) {
   return entry ? Math.max(0, entry.expires - time) : 0;
+}
+
+export function describeResult(state) {
+  const result = state.result;
+  if (!result) {
+    return {
+      phenomenon: 'まだアクセスしていません。',
+      cause: 'アクセス後に、表示の理由を確認できます。',
+      next: '「サイトにアクセス」を押してください。'
+    };
+  }
+  if (result.notFound) {
+    const seconds = remaining(state.resolverNegative, state.time);
+    return {
+      phenomenon: 'サイトが見つかりませんでした。',
+      cause: result.reason === 'negative-cache'
+        ? '「名前が存在しない」という応答がフルサービスリゾルバーのネガティブキャッシュから返されました。'
+        : '権威サーバーから「名前が存在しない」という応答が返り、フルサービスリゾルバーに保存されました。',
+      wording: state.changed
+        ? result.reason === 'negative-cache'
+          ? '「名前が存在しない」という以前の応答が、フルサービスリゾルバーのキャッシュから返されました。'
+          : '前回のアクセスでは、権威サーバーから「名前が存在しない」という応答が返されました。'
+        : null,
+      next: !state.changed
+        ? `「${state.type} レコードを追加する」を押して、もう一度アクセスしてください。`
+        : seconds
+          ? `ネガティブキャッシュの残り時間は ${seconds} 秒です。時間を進めて期限切れ後に再アクセスしてください。`
+          : 'ネガティブキャッシュは期限切れです。もう一度アクセスしてください。'
+    };
+  }
+
+  const isNew = result.address === ADDRESSES[state.type].new;
+  let cause;
+  let wording;
+  if (result.reason === 'http') {
+    cause = 'ブラウザーの HTTP キャッシュに保存されたページを表示しました。このアクセスでは DNS に問い合わせていません。';
+    wording = 'ブラウザーの HTTP キャッシュに保存されたページが表示されました。';
+  } else if (result.reason === 'browser-dns') {
+    cause = 'ブラウザーの DNS キャッシュに保存された IP アドレスを使ってページを取得しました。';
+    wording = `ブラウザーの DNS キャッシュに保存された${isNew ? '新しい' : '変更前の'} IP アドレスが使われました。`;
+  } else if (result.reason === 'resolver') {
+    cause = 'フルサービスリゾルバーのキャッシュに保存された IP アドレスを使ってページを取得しました。';
+    wording = `フルサービスリゾルバーが、キャッシュに保存された${isNew ? '新しい' : '変更前の'} IP アドレスを返しました。`;
+  } else {
+    cause = result.cachedOldDelegation
+      ? '古い委任先のキャッシュを使って旧権威サーバーに問い合わせ、IP アドレスを取得しました。'
+      : '権威サーバーから IP アドレスを取得してページを表示しました。';
+    wording = result.cachedOldDelegation
+      ? 'キャッシュに残った変更前の委任先を使い、旧権威サーバーから IP アドレスを取得しました。'
+      : `権威サーバーから${isNew ? '新しい' : '変更前の'} IP アドレスを取得しました。`;
+  }
+
+  let next;
+  if (!state.changed) {
+    next = '「設定を変更する」を押して、もう一度アクセスしてください。';
+  } else if (isNew) {
+    next = '新しいページを確認できました。キャッシュの状態やアクティビティも確認してみましょう。';
+  } else if (result.reason === 'http' && remaining(state.browserHttp, state.time)) {
+    next = '「HTTP キャッシュのみ消去」後に再アクセスすると、DNS キャッシュの状態を確認できます。';
+  } else if (result.reason === 'browser-dns' && remaining(state.browserHttp, state.time)) {
+    next = '「ブラウザーのキャッシュを消去」後に再アクセスすると、フルサービスリゾルバーの応答を確認できます。';
+  } else if (result.reason === 'resolver' && remaining(state.resolverAddress, state.time)) {
+    next = `フルサービスリゾルバーのキャッシュは残り ${remaining(state.resolverAddress, state.time)} 秒です。期限切れ後にブラウザーのキャッシュを消去し、再アクセスしてください。`;
+    if (state.scenario === 'delegation') {
+      next += ' 委任先のキャッシュによっては、再び古い応答を取得することがあります。';
+    }
+  } else {
+    next = 'ブラウザーのキャッシュを消去して再アクセスし、DNS の応答を確認してください。';
+  }
+  return {
+    phenomenon: isNew ? '新しいページが表示されました。' : '変更前のページが表示されました。',
+    cause,
+    wording: state.changed ? wording : null,
+    next
+  };
 }
 
 export function change(state) {
@@ -72,7 +167,7 @@ export function request(state) {
   const action = 'サイトにアクセス';
   const activities = [];
   if (valid(state.browserHttp, state.time)) {
-    state.result = { ...state.browserHttp.value, source: 'HTTP キャッシュ', reason: 'http' };
+    state.result = { ...state.browserHttp.value, source: 'HTTP キャッシュ', reason: 'http', time: state.time };
     setActivities(state, action, [{
       actor: 'ブラウザー',
       text: 'HTTP キャッシュが有効です。DNS 問い合わせやサーバーへの通信をせず、保存されたページを表示しました。'
@@ -83,6 +178,7 @@ export function request(state) {
   let address;
   let cacheReason = 'authoritative';
   let cacheUsed = null;
+  let cachedOldDelegation = false;
   const httpMiss = 'HTTP キャッシュは空または期限切れです。';
   if (valid(state.browserDns, state.time)) {
     address = state.browserDns.value;
@@ -94,7 +190,7 @@ export function request(state) {
     const text = `${httpMiss}DNS キャッシュも空または期限切れです。フルサービスリゾルバーに問い合わせます。`;
     activities.push({ actor: 'ブラウザー', text });
     if (state.scenario === 'negative' && valid(state.resolverNegative, state.time)) {
-      state.result = { notFound: true, source: 'フルサービスリゾルバー', reason: 'negative-cache' };
+      state.result = { notFound: true, source: 'フルサービスリゾルバー', reason: 'negative-cache', time: state.time };
       activities.push({ actor: 'フルサービスリゾルバー', text: `ネガティブキャッシュが有効です。保存されている「ドメイン名が存在しない（NXDOMAIN）」という応答をブラウザーに返しました。残り ${remaining(state.resolverNegative, state.time)} 秒です。` });
       setActivities(state, action, activities, 'resolver-negative');
       return;
@@ -103,7 +199,7 @@ export function request(state) {
       activities.push({ actor: '権威サーバー', text: '問い合わせられたドメイン名は存在しません。NXDOMAIN と SOA 情報を返しました。' });
       state.resolverNegative = { value: 'NXDOMAIN', expires: state.time + TTL.negative };
       activities.push({ actor: 'フルサービスリゾルバー', text: `NXDOMAIN 応答をネガティブキャッシュに ${TTL.negative} 秒間保存し、ブラウザーに返しました。` });
-      state.result = { notFound: true, source: '権威サーバー', reason: 'authoritative-nxdomain' };
+      state.result = { notFound: true, source: '権威サーバー', reason: 'authoritative-nxdomain', time: state.time };
       setActivities(state, action, activities);
       return;
     } else if (valid(state.resolverAddress, state.time)) {
@@ -126,6 +222,7 @@ export function request(state) {
         isNew = state.changed && authority === 'new';
         if (cachedDelegation) {
           cacheUsed = 'resolver-delegation';
+          cachedOldDelegation = authority === 'old';
           activities.push({ actor: 'フルサービスリゾルバー', text: `${addressMiss}委任キャッシュは有効なので、保存されている委任先（${authorityLabel}）に問い合わせます。` });
         } else {
           state.resolverDelegation = { value: authority, expires: state.time + TTL.delegation };
@@ -145,7 +242,7 @@ export function request(state) {
   }
   const pageAge = address === ADDRESSES[state.type].new ? '新しい' : '古い';
   const page = `${pageAge}サーバー`;
-  state.result = { address, page, source: 'Web サーバー', reason: cacheReason };
+  state.result = { address, page, source: 'Web サーバー', reason: cacheReason, cachedOldDelegation, time: state.time };
   state.browserHttp = { value: { address, page }, expires: state.time + TTL.browserHttp };
   const text = `Web サーバーの IP アドレス ${address} に接続し、${pageAge}ページを取得しました。このページを HTTP キャッシュに ${TTL.browserHttp} 秒間保存します。`;
   activities.push({ actor: 'ブラウザー', text });
