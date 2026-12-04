@@ -223,12 +223,6 @@ function renderRecordDisplay(isAddress) {
   }));
 }
 
-function setScenarioOptionsVisible(visible) {
-  $('#scenario-options').hidden = !visible;
-  $('#scenario-toggle').setAttribute('aria-expanded', String(visible));
-  $('#scenario-toggle').innerHTML = visible ? '選択内容を隠す <span>↑</span>' : '選択内容を再表示 <span>↓</span>';
-}
-
 function resetComparison(scenario, type) {
   comparison = createComparison(scenario, type);
   state = comparison.clients[0];
@@ -253,20 +247,15 @@ const visitorPanels = ['A', 'B'].map((name, index) => {
   return panel;
 });
 
-$('#scenario-toggle').addEventListener('click', () => {
-  setScenarioOptionsVisible($('#scenario-options').hidden);
-});
 $('#change').addEventListener('click', () => { sharedAction(comparison, change); render(); });
 $('#reset').addEventListener('click', () => { resetComparison(state.scenario, state.type); render(); });
 $$('[data-advance]').forEach(button => button.addEventListener('click', () => { sharedAction(comparison, advance, Number(button.dataset.advance)); render(); }));
 $$('[data-scenario]').forEach(button => button.addEventListener('click', () => {
   resetComparison(button.dataset.scenario, state.type);
   render();
-  setScenarioOptionsVisible(false);
 }));
 $$('[data-type]').forEach(button => button.addEventListener('click', () => {
   resetComparison(state.scenario, button.dataset.type);
   render();
-  setScenarioOptionsVisible(true);
 }));
 render();
