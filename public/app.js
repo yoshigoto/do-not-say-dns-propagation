@@ -188,6 +188,7 @@ function line(text) {
 }
 
 function renderRecordDisplay(isAddress) {
+  $('#record-display').classList.toggle('record-display-delegation', state.scenario === 'delegation');
   if (state.scenario === 'negative') {
     const row = line(state.changed
       ? `${state.type} ${ADDRESSES[state.type].new} (TTL ${TTL.address}秒) · 追加済み`
@@ -198,24 +199,26 @@ function renderRecordDisplay(isAddress) {
   const values = ['A', 'AAAA'].flatMap(type => {
     if (!isAddress) {
       return [
-        [type, ADDRESSES[type].old, '旧権威', state.changed],
-        [type, ADDRESSES[type].new, '新権威', !state.changed]
+        [type, ADDRESSES[type].old, '旧権威'],
+        [type, ADDRESSES[type].new, '新権威']
       ];
     }
     const isNew = state.changed && type === state.type;
-    return [[type, ADDRESSES[type][isNew ? 'new' : 'old'], isNew ? '変更後' : '現在', false]];
+    return [[type, ADDRESSES[type][isNew ? 'new' : 'old'], isNew ? '変更後' : '現在']];
   });
-  const delegation = isAddress
-    ? []
-    : [line(`親ゾーンの現在の委任先: ${state.changed ? '新' : '旧'}権威`)];
-  $('#record-display').replaceChildren(...delegation, ...values.map(([type, address, status, inactive]) => {
+  const delegation = [];
+  if (!isAddress) {
+    const row = line(`親ゾーンの NS（委任先）: 旧権威 → 新権威（現在: ${state.changed ? '新' : '旧'}権威）`);
+    row.className = 'delegation-status';
+    delegation.push(row);
+  }
+  $('#record-display').replaceChildren(...delegation, ...values.map(([type, address, status]) => {
     const row = document.createElement('div');
     row.className = 'record-row';
     const typeLabel = document.createElement('strong');
     typeLabel.textContent = type;
     const addressLabel = document.createElement('span');
     addressLabel.textContent = `${address} (TTL ${TTL.address}秒)`;
-    if (inactive) addressLabel.className = 'record-address-inactive';
     const statusLabel = document.createElement('small');
     statusLabel.textContent = status;
     row.append(typeLabel, addressLabel, statusLabel);
