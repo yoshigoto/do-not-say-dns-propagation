@@ -85,38 +85,46 @@
       </div>
 
       <template id="visitor-template">
-        <section class="learn-panel visitor-panel">
+        <section class="visitor-panel">
           <div class="section-label"><span>✳</span> <span data-visitor-label></span></div>
           <h2 data-visitor-heading></h2>
-          <div class="web-preview" data-web-preview aria-live="polite">
-            <div class="web-preview-bar"><span></span><span></span><span></span><div>www.example.com</div></div>
-            <div class="web-preview-content">
-              <span class="web-preview-status" data-preview-status>未アクセス</span>
-              <strong data-preview-page>Waiting...</strong>
-              <small data-preview-address>サイトにアクセスすると表示例が更新されます。</small>
+          <div class="dns-path">↑ 必要に応じて共通の権威サーバーへ問い合わせ</div>
+          <section class="visitor-resolver" aria-label="フルサービスリゾルバー">
+            <h3>フルサービスリゾルバー</h3>
+            <div class="cache-summary resolver-summary">
+              <div class="cache-summary-heading">キャッシュ状態</div>
+              <div class="cache-summary-status" data-resolver-cache aria-live="polite"></div>
             </div>
-          </div>
-          <div class="result-guide" aria-live="polite">
-            <div class="result-guide-heading" data-result-heading>前回のアクセス結果</div>
-            <dl>
-              <dt>現象</dt><dd data-result-phenomenon>まだアクセスしていません。</dd>
-              <dt>原因</dt><dd data-result-cause>アクセス後に、表示の理由を確認できます。</dd>
-              <dt>次の確認</dt><dd data-result-next>「サイトにアクセス」を押してください。</dd>
-            </dl>
-          </div>
-          <div class="cache-summary">
-            <div class="cache-summary-heading">ブラウザーキャッシュ</div>
-            <div class="cache-summary-status" data-browser-cache aria-live="polite"></div>
-          </div>
-          <div class="cache-summary resolver-summary">
-            <div class="cache-summary-heading">フルサービスリゾルバーのキャッシュ</div>
-            <div class="cache-summary-status" data-resolver-cache aria-live="polite"></div>
-          </div>
-          <button class="primary" data-request>↗ <span>サイトにアクセス</span></button>
-          <div class="visitor-actions">
-            <button data-clear-http>HTTP キャッシュのみ消去</button>
-            <button data-clear>ブラウザーのキャッシュを消去</button>
-          </div>
+          </section>
+          <div class="dns-path">↑ 必要に応じて DNS 問い合わせ <span>／</span> ↓ 応答</div>
+          <section class="visitor-browser" aria-label="ブラウザー">
+            <h3>ブラウザー</h3>
+            <div class="web-preview" data-web-preview aria-live="polite">
+              <div class="web-preview-bar"><span></span><span></span><span></span><div>www.example.com</div></div>
+              <div class="web-preview-content">
+                <span class="web-preview-status" data-preview-status>未アクセス</span>
+                <strong data-preview-page>Waiting...</strong>
+                <small data-preview-address>サイトにアクセスすると表示例が更新されます。</small>
+              </div>
+            </div>
+            <div class="result-guide" aria-live="polite">
+              <div class="result-guide-heading" data-result-heading>前回のアクセス結果</div>
+              <dl>
+                <dt>現象</dt><dd data-result-phenomenon>まだアクセスしていません。</dd>
+                <dt>原因</dt><dd data-result-cause>アクセス後に、表示の理由を確認できます。</dd>
+                <dt>次の確認</dt><dd data-result-next>「サイトにアクセス」を押してください。</dd>
+              </dl>
+            </div>
+            <div class="cache-summary">
+              <div class="cache-summary-heading">ブラウザーキャッシュ</div>
+              <div class="cache-summary-status" data-browser-cache aria-live="polite"></div>
+            </div>
+            <button class="primary" data-request>↗ <span>サイトにアクセス</span></button>
+            <div class="visitor-actions">
+              <button data-clear-http>HTTP キャッシュのみ消去</button>
+              <button data-clear>ブラウザーのキャッシュを消去</button>
+            </div>
+          </section>
         </section>
       </template>
 

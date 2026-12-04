@@ -236,7 +236,7 @@ const visitorPanels = ['A', 'B'].map((name, index) => {
   const panel = $('#visitor-template').content.firstElementChild.cloneNode(true);
   panel.setAttribute('aria-label', `利用者 ${name}`);
   panel.querySelector('[data-visitor-label]').textContent = `利用者 ${name} / VISITOR ${name}`;
-  panel.querySelector('[data-visitor-heading]').textContent = `利用者 ${name} のブラウザー`;
+  panel.querySelector('[data-visitor-heading]').textContent = `利用者 ${name} の環境`;
   for (const [selector, action] of [
     ['[data-request]', request],
     ['[data-clear-http]', clearHttp],
