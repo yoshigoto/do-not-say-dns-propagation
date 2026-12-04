@@ -75,7 +75,14 @@
                 <small id="web-preview-address">サイトにアクセスすると表示例が更新されます。</small>
               </div>
             </div>
-            <p id="web-preview-explanation">まだアクセスしていません。</p>
+            <div class="result-guide" aria-live="polite">
+              <div class="result-guide-heading">前回のアクセス結果</div>
+              <dl>
+                <dt>現象</dt><dd id="result-phenomenon">まだアクセスしていません。</dd>
+                <dt>原因</dt><dd id="result-cause">アクセス後に、表示の理由を確認できます。</dd>
+                <dt>次の確認</dt><dd id="result-next">「サイトにアクセス」を押してください。</dd>
+              </dl>
+            </div>
             <div class="cache-summary">
               <div class="cache-summary-heading">ブラウザーキャッシュ</div>
               <div class="cache-summary-status" data-browser-cache aria-live="polite"></div>

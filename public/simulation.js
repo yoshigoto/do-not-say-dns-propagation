@@ -30,6 +30,68 @@ export function remaining(entry, time) {
   return entry ? Math.max(0, entry.expires - time) : 0;
 }
 
+export function describeResult(state) {
+  const result = state.result;
+  if (!result) {
+    return {
+      phenomenon: 'まだアクセスしていません。',
+      cause: 'アクセス後に、表示の理由を確認できます。',
+      next: '「サイトにアクセス」を押してください。'
+    };
+  }
+  if (result.notFound) {
+    const seconds = remaining(state.resolverNegative, state.time);
+    return {
+      phenomenon: 'サイトが見つかりませんでした。',
+      cause: result.reason === 'negative-cache'
+        ? '「名前が存在しない」という応答がフルサービスリゾルバーのネガティブキャッシュから返されました。'
+        : '権威サーバーから「名前が存在しない」という応答が返り、フルサービスリゾルバーに保存されました。',
+      next: !state.changed
+        ? `「${state.type} レコードを追加する」を押して、もう一度アクセスしてください。`
+        : seconds
+          ? `ネガティブキャッシュの残り時間は ${seconds} 秒です。時間を進めて期限切れ後に再アクセスしてください。`
+          : 'ネガティブキャッシュは期限切れです。もう一度アクセスしてください。'
+    };
+  }
+
+  const isNew = result.address === ADDRESSES[state.type].new;
+  let cause;
+  if (result.reason === 'http') {
+    cause = 'ブラウザーの HTTP キャッシュに保存されたページを表示しました。このアクセスでは DNS に問い合わせていません。';
+  } else if (result.reason === 'browser-dns') {
+    cause = 'ブラウザーの DNS キャッシュに保存された IP アドレスを使ってページを取得しました。';
+  } else if (result.reason === 'resolver') {
+    cause = 'フルサービスリゾルバーのキャッシュに保存された IP アドレスを使ってページを取得しました。';
+  } else {
+    cause = result.cachedOldDelegation
+      ? '古い委任先のキャッシュを使って旧権威サーバーに問い合わせ、IP アドレスを取得しました。'
+      : '権威サーバーから IP アドレスを取得してページを表示しました。';
+  }
+
+  let next;
+  if (!state.changed) {
+    next = '「設定を変更する」を押して、もう一度アクセスしてください。';
+  } else if (isNew) {
+    next = '新しいページを確認できました。キャッシュの状態やアクティビティも確認してみましょう。';
+  } else if (result.reason === 'http' && remaining(state.browserHttp, state.time)) {
+    next = '「HTTP キャッシュのみ消去」後に再アクセスすると、DNS キャッシュの状態を確認できます。';
+  } else if (result.reason === 'browser-dns' && remaining(state.browserHttp, state.time)) {
+    next = '「ブラウザーのキャッシュを消去」後に再アクセスすると、フルサービスリゾルバーの応答を確認できます。';
+  } else if (result.reason === 'resolver' && remaining(state.resolverAddress, state.time)) {
+    next = `フルサービスリゾルバーのキャッシュは残り ${remaining(state.resolverAddress, state.time)} 秒です。期限切れ後にブラウザーのキャッシュを消去し、再アクセスしてください。`;
+    if (state.scenario === 'delegation') {
+      next += ' 委任先のキャッシュによっては、再び古い応答を取得することがあります。';
+    }
+  } else {
+    next = 'ブラウザーのキャッシュを消去して再アクセスし、DNS の応答を確認してください。';
+  }
+  return {
+    phenomenon: isNew ? '新しいページが表示されました。' : '変更前のページが表示されました。',
+    cause,
+    next
+  };
+}
+
 export function change(state) {
   if (state.changed) return;
   state.changed = true;
@@ -83,6 +145,7 @@ export function request(state) {
   let address;
   let cacheReason = 'authoritative';
   let cacheUsed = null;
+  let cachedOldDelegation = false;
   const httpMiss = 'HTTP キャッシュは空または期限切れです。';
   if (valid(state.browserDns, state.time)) {
     address = state.browserDns.value;
@@ -126,6 +189,7 @@ export function request(state) {
         isNew = state.changed && authority === 'new';
         if (cachedDelegation) {
           cacheUsed = 'resolver-delegation';
+          cachedOldDelegation = authority === 'old';
           activities.push({ actor: 'フルサービスリゾルバー', text: `${addressMiss}委任キャッシュは有効なので、保存されている委任先（${authorityLabel}）に問い合わせます。` });
         } else {
           state.resolverDelegation = { value: authority, expires: state.time + TTL.delegation };
@@ -145,7 +209,7 @@ export function request(state) {
   }
   const pageAge = address === ADDRESSES[state.type].new ? '新しい' : '古い';
   const page = `${pageAge}サーバー`;
-  state.result = { address, page, source: 'Web サーバー', reason: cacheReason };
+  state.result = { address, page, source: 'Web サーバー', reason: cacheReason, cachedOldDelegation };
   state.browserHttp = { value: { address, page }, expires: state.time + TTL.browserHttp };
   const text = `Web サーバーの IP アドレス ${address} に接続し、${pageAge}ページを取得しました。このページを HTTP キャッシュに ${TTL.browserHttp} 秒間保存します。`;
   activities.push({ actor: 'ブラウザー', text });

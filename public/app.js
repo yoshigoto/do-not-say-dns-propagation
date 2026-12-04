@@ -1,4 +1,4 @@
-import { ADDRESSES, TTL, advance, change, clearBrowser, clearHttp, createSimulation, remaining, request } from './simulation.js';
+import { ADDRESSES, TTL, advance, change, clearBrowser, clearHttp, createSimulation, describeResult, remaining, request } from './simulation.js';
 
 let state = createSimulation();
 let renderedHistory;
@@ -140,15 +140,16 @@ function activityItem(activity, index) {
 function renderWebPreview() {
   const preview = $('#web-preview');
   const result = state.result;
+  const description = describeResult(state);
+  $('#result-phenomenon').textContent = description.phenomenon;
+  $('#result-cause').textContent = description.cause;
+  $('#result-next').textContent = description.next;
   if (result?.notFound) {
     preview.classList.remove('focus-path');
     preview.dataset.page = 'not-found';
     $('#web-preview-status').textContent = 'NXDOMAIN';
     $('#web-preview-page').textContent = 'サイトが見つかりません';
     $('#web-preview-address').textContent = 'ドメイン名が存在しません';
-    $('#web-preview-explanation').textContent = result.reason === 'negative-cache'
-      ? 'フルサービスリゾルバーのネガティブキャッシュに保存されていた NXDOMAIN 応答を使用しました。'
-      : '問い合わせたドメイン名は存在せず、権威サーバーから NXDOMAIN が返されました。';
     return;
   }
   const isNew = result?.address === ADDRESSES[state.type].new;
@@ -160,7 +161,6 @@ function renderWebPreview() {
     $('#web-preview-status').textContent = '未アクセス';
     $('#web-preview-page').textContent = 'Waiting...';
     $('#web-preview-address').textContent = 'サイトにアクセスすると表示例が更新されます。';
-    $('#web-preview-explanation').textContent = 'まだアクセスしていません。';
     return;
   }
 
@@ -171,21 +171,6 @@ function renderWebPreview() {
   $('#web-preview-page').textContent = pageLabel;
   $('#web-preview-address').textContent = `${state.type} ${result.address}`;
 
-  if (result.reason === 'http') {
-    $('#web-preview-explanation').textContent = `前回のアクセスでは、HTTP キャッシュに残っていた ${pageLabel} を表示しました。名前解決結果の有効期限に関係なく、DNS への問い合わせは行いません。`;
-  } else if (result.reason === 'browser-dns') {
-    $('#web-preview-explanation').textContent = isNew
-      ? 'ブラウザーの DNS キャッシュに新しい IP アドレスがあるため、新しい表示になっています。'
-      : 'ブラウザーの DNS キャッシュに古い IP アドレスがあるため、古い表示のままです。';
-  } else if (result.reason === 'resolver') {
-    $('#web-preview-explanation').textContent = isNew
-      ? 'フルサービスリゾルバーのキャッシュに新しい IP アドレスがあるため、新しい表示になっています。'
-      : 'フルサービスリゾルバーのキャッシュに古い IP アドレスが残っているため、古い表示のままです。';
-  } else if (isNew) {
-    $('#web-preview-explanation').textContent = '権威サーバーから新しい IP アドレスの応答を取得しました。';
-  } else {
-    $('#web-preview-explanation').textContent = '権威サーバーから古い IP アドレスの応答を取得しました。';
-  }
 }
 
 function line(text) {

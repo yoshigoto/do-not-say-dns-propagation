@@ -20,6 +20,7 @@ h1{font-size:clamp(34px,4vw,55px);line-height:1.35;letter-spacing:-.05em;margin:
 .record-panel{background:#f3f8f3;border-color:#dce8de}.record-panel h2{color:#356d57}.record-row{border-color:#dce8de;color:#426259}.record-row strong{color:#287659}.record-row small,.record-description{color:#5e736a}
 .web-preview[data-page=old] .web-preview-content{background:linear-gradient(135deg,#f9faf8,#eef1ed)}.web-preview[data-page=old] .web-preview-content strong{color:#50665a}.web-preview[data-page=old] .web-preview-status{background:#e6ede7;color:#50665a}
 .web-preview{transition:outline-color .15s ease}
+.result-guide{margin:16px 0 18px;font-size:11px;line-height:1.8;color:#426259}.result-guide-heading{font-weight:700;color:#356d57;margin-bottom:8px}.result-guide dl{display:grid;grid-template-columns:4em minmax(0,1fr);gap:8px;margin:0}.result-guide dt{font-weight:700;color:#356d57}.result-guide dd{margin:0}
 .cache-summary-status>div{padding:4px 6px;border-radius:4px}
 .cache-summary-status>.cache-used{background:var(--attention-fill);outline:1px solid var(--attention-strong);color:var(--attention-ink);font-weight:700}
 .cache-used-badge{display:inline-block;padding:0 5px;border-radius:10px;background:var(--attention-badge);color:var(--attention-ink)}

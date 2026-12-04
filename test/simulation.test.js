@@ -1,6 +1,55 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { ADDRESSES, TTL, advance, change, clearBrowser, clearHttp, createSimulation, remaining, request } from '../public/simulation.js';
+import { ADDRESSES, TTL, advance, change, clearBrowser, clearHttp, createSimulation, describeResult, remaining, request } from '../public/simulation.js';
+
+test('result guidance distinguishes negative responses and updates after the record is added and the cache expires', () => {
+  const state = createSimulation('negative', 'AAAA');
+  assert.match(describeResult(state).next, /サイトにアクセス/);
+  request(state);
+  assert.match(describeResult(state).cause, /権威サーバー/);
+  assert.match(describeResult(state).next, /AAAA レコードを追加/);
+  change(state);
+  request(state);
+  assert.match(describeResult(state).cause, /ネガティブキャッシュ/);
+  assert.match(describeResult(state).next, /残り時間は 120 秒/);
+  advance(state, 120);
+  assert.match(describeResult(state).cause, /ネガティブキャッシュ/);
+  assert.match(describeResult(state).next, /期限切れ/);
+  request(state);
+  assert.match(describeResult(state).phenomenon, /新しいページ/);
+});
+
+test('result guidance follows the cache used and accounts for later cache clearing', () => {
+  const state = createSimulation();
+  request(state);
+  change(state);
+  request(state);
+  assert.match(describeResult(state).cause, /HTTP キャッシュ/);
+  assert.match(describeResult(state).next, /HTTP キャッシュのみ消去/);
+  clearHttp(state);
+  assert.doesNotMatch(describeResult(state).next, /HTTP キャッシュのみ消去/);
+  request(state);
+  assert.match(describeResult(state).cause, /ブラウザーの DNS キャッシュ/);
+  assert.match(describeResult(state).next, /ブラウザーのキャッシュを消去/);
+  clearBrowser(state);
+  request(state);
+  assert.match(describeResult(state).cause, /フルサービスリゾルバー/);
+  assert.match(describeResult(state).next, /残り 120 秒/);
+  advance(state, 120);
+  assert.doesNotMatch(describeResult(state).next, /残り 120 秒/);
+});
+
+test('result guidance identifies a cached old delegation even after time advances', () => {
+  const state = createSimulation('delegation');
+  request(state);
+  change(state);
+  advance(state, 120);
+  clearBrowser(state);
+  request(state);
+  assert.match(describeResult(state).cause, /古い委任先のキャッシュ/);
+  advance(state, 60);
+  assert.match(describeResult(state).cause, /古い委任先のキャッシュ/);
+});
 
 test('address change keeps old cached answers until they expire for A and AAAA', () => {
   for (const type of ['A', 'AAAA']) {
