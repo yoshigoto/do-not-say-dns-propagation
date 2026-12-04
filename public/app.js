@@ -40,6 +40,26 @@ function render() {
     : isDelegation
       ? '親ゾーンの NS リソースレコードを変更します。この例では旧権威サーバーが古い応答、新権威サーバーが新しい応答を返します。'
       : '公開前にアクセスしたサイトが、DNS レコードの追加後もすぐに開けない場合を試します。';
+  const steps = isNegative
+    ? [
+        '公開前に「サイトにアクセス」する',
+        `「${state.type} レコードを追加する」を押す`,
+        'もう一度アクセスし、結果を確認する',
+        '「+120秒」で時間を進め、再アクセスする'
+      ]
+    : [
+        '「サイトにアクセス」して、現在のページを確認する',
+        '「設定を変更する」を押す',
+        'もう一度アクセスし、結果を確認する',
+        isDelegation
+          ? '「+120秒」を2回押して時間を進め、再アクセスする'
+          : '「+120秒」で時間を進め、再アクセスする'
+      ];
+  $('#instruction-steps').replaceChildren(...steps.map(text => {
+    const step = document.createElement('li');
+    step.textContent = text;
+    return step;
+  }));
   $('#resolver-description').textContent = isAddress
     ? '名前解決結果をキャッシュ'
     : isDelegation ? '名前解決結果と委任情報をキャッシュ' : '名前解決結果と NXDOMAIN をキャッシュ';
