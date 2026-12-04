@@ -1,6 +1,7 @@
-import { ADDRESSES, TTL, advance, change, clearBrowser, clearHttp, createSimulation, describeResult, remaining, request } from './simulation.js';
+import { ADDRESSES, TTL, advance, change, clearBrowser, clearHttp, clientAction, createComparison, describeResult, remaining, request, sharedAction } from './simulation.js';
 
-let state = createSimulation();
+let comparison = createComparison();
+let state = comparison.clients[0];
 let renderedHistory;
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => document.querySelectorAll(selector);
@@ -9,7 +10,7 @@ function formatTime(seconds) {
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-function cacheRow(text, key) {
+function cacheRow(state, text, key) {
   const element = document.createElement('div');
   element.textContent = text;
   if (state.cacheUsed === key) {
@@ -22,10 +23,10 @@ function cacheRow(text, key) {
   return element;
 }
 
-function cacheLine(entry, label, key, formatValue = value => value) {
+function cacheLine(state, entry, label, key, formatValue = value => value) {
   const seconds = remaining(entry, state.time);
   const status = seconds ? `${formatValue(entry.value)} · 残り ${seconds}秒` : (entry ? '期限切れ' : 'なし');
-  return cacheRow(`${label}: ${status}`, key);
+  return cacheRow(state, `${label}: ${status}`, key);
 }
 
 function render() {
@@ -42,53 +43,43 @@ function render() {
       : '公開前にアクセスしたサイトが、DNS レコードの追加後もすぐに開けない場合を試します。';
   const steps = isNegative
     ? [
-        '公開前に「サイトにアクセス」する',
+        '利用者 A が公開前にアクセスする',
         `「${state.type} レコードを追加する」を押す`,
-        'もう一度アクセスし、結果を確認する',
-        '「+120秒」で時間を進め、再アクセスする'
+        '利用者 A と B がそれぞれアクセスして比べる',
+        '「+120秒」で時間を進め、利用者 A が再アクセスする'
       ]
     : [
-        '「サイトにアクセス」して、現在のページを確認する',
+        '利用者 A が「サイトにアクセス」する',
         '「設定を変更する」を押す',
-        'もう一度アクセスし、結果を確認する',
+        '利用者 A のブラウザーのキャッシュを消去し、A と B がそれぞれアクセスして比べる',
         isDelegation
-          ? '「+120秒」を2回押して時間を進め、再アクセスする'
-          : '「+120秒」で時間を進め、再アクセスする'
+          ? '「+120秒」を2回押して時間を進め、利用者 A が再アクセスする'
+          : '「+120秒」で時間を進め、利用者 A が再アクセスする'
       ];
   $('#instruction-steps').replaceChildren(...steps.map(text => {
     const step = document.createElement('li');
     step.textContent = text;
     return step;
   }));
-  $('#resolver-description').textContent = isAddress
-    ? '名前解決結果をキャッシュ'
-    : isDelegation ? '名前解決結果と委任情報をキャッシュ' : '名前解決結果と NXDOMAIN をキャッシュ';
   $('#record-heading').innerHTML = isAddress
     ? '権威サーバーの <span>A/AAAA</span> リソースレコード'
     : isDelegation
       ? '親ゾーンの委任先と <span>A/AAAA</span> の応答例'
       : `権威サーバーの <span>${state.type}</span> リソースレコード`;
   $('#clock').textContent = formatTime(state.time);
-  const browserCache = [
-    cacheLine(state.browserHttp, 'HTTP', 'browser-http', value => value.page),
-    cacheLine(state.browserDns, '名前解決結果', 'browser-dns')
-  ];
-  $('[data-browser-cache]').replaceChildren(...browserCache);
-  const resolverCache = [cacheLine(state.resolverAddress, state.type, 'resolver-address')];
-  if (isNegative) {
-    resolverCache.unshift(cacheLine(state.resolverNegative, 'ネガティブキャッシュ', 'resolver-negative'));
-  }
-  if (isDelegation) {
-    resolverCache.push(cacheLine(state.resolverDelegation, '委任先', 'resolver-delegation', value => value === 'old' ? '旧権威' : '新権威'));
-  }
-  $('[data-resolver-cache]').replaceChildren(...resolverCache);
   $('#record-description').textContent = isAddress
     ? ''
     : isDelegation
       ? '変更するのは親ゾーンの NS リソースレコードです。上の A / AAAA は移転時に変更するリソースレコードではなく、旧・新権威サーバーが返す応答の例です。このデモでは委任とグルーレコードを 1 つのキャッシュとして扱い、旧権威サーバーが古い応答を返し続ける場合を示します。'
       : `「${state.type} レコードを追加する」前は、このドメイン名は存在しません。権威サーバーの NXDOMAIN 応答に含まれる SOA 情報を使ったネガティブキャッシュを、このデモでは ${TTL.negative} 秒として簡略化しています。ブラウザー側の失敗結果キャッシュは扱いません。`;
   renderRecordDisplay(isAddress);
-  renderWebPreview();
+  comparison.clients.forEach((client, index) => renderVisitor(client, visitorPanels[index]));
+  const [first, second] = comparison.clients.map(client => client.result);
+  $('#comparison-summary').textContent = !first || !second
+    ? '２人がそれぞれアクセスすると、結果を比較できます。'
+    : first.notFound === second.notFound && first.address === second.address
+      ? '２人の前回のアクセス結果は同じです。'
+      : '２人の前回のアクセス結果は異なります。キャッシュとアクセス時刻を比べてみましょう。';
   $('#change').disabled = state.changed;
   $('#change span').textContent = isNegative
     ? state.changed ? 'レコード追加済み' : `${state.type} レコードを追加する`
@@ -100,11 +91,11 @@ function render() {
 
 function renderHistory() {
   const log = $('#events');
-  if (renderedHistory !== state.history) {
+  if (renderedHistory !== comparison.history) {
     log.replaceChildren();
-    renderedHistory = state.history;
+    renderedHistory = comparison.history;
   }
-  for (const { time, action, activities } of state.history.slice(log.childElementCount)) {
+  for (const { time, action, activities } of comparison.history.slice(log.childElementCount)) {
     const group = document.createElement('div');
     const heading = document.createElement('h3');
     heading.className = 'event-group-heading';
@@ -137,19 +128,35 @@ function activityItem(activity, index) {
   return item;
 }
 
-function renderWebPreview() {
-  const preview = $('#web-preview');
+function renderVisitor(state, panel) {
+  const $panel = selector => panel.querySelector(selector);
+  const browserCache = [
+    cacheLine(state, state.browserHttp, 'HTTP', 'browser-http', value => value.page),
+    cacheLine(state, state.browserDns, '名前解決結果', 'browser-dns')
+  ];
+  $panel('[data-browser-cache]').replaceChildren(...browserCache);
+  const resolverCache = [cacheLine(state, state.resolverAddress, state.type, 'resolver-address')];
+  if (state.scenario === 'negative') {
+    resolverCache.unshift(cacheLine(state, state.resolverNegative, 'ネガティブキャッシュ', 'resolver-negative'));
+  }
+  if (state.scenario === 'delegation') {
+    resolverCache.push(cacheLine(state, state.resolverDelegation, '委任先', 'resolver-delegation', value => value === 'old' ? '旧権威' : '新権威'));
+  }
+  $panel('[data-resolver-cache]').replaceChildren(...resolverCache);
+
+  const preview = $panel('[data-web-preview]');
   const result = state.result;
   const description = describeResult(state);
-  $('#result-phenomenon').textContent = description.phenomenon;
-  $('#result-cause').textContent = description.cause;
-  $('#result-next').textContent = description.next;
+  $panel('[data-result-heading]').textContent = result ? `前回のアクセス結果 (${formatTime(result.time)})` : '前回のアクセス結果';
+  $panel('[data-result-phenomenon]').textContent = description.phenomenon;
+  $panel('[data-result-cause]').textContent = description.cause;
+  $panel('[data-result-next]').textContent = description.next;
   if (result?.notFound) {
     preview.classList.remove('focus-path');
     preview.dataset.page = 'not-found';
-    $('#web-preview-status').textContent = 'NXDOMAIN';
-    $('#web-preview-page').textContent = 'サイトが見つかりません';
-    $('#web-preview-address').textContent = 'ドメイン名が存在しません';
+    $panel('[data-preview-status]').textContent = 'NXDOMAIN';
+    $panel('[data-preview-page]').textContent = 'サイトが見つかりません';
+    $panel('[data-preview-address]').textContent = 'ドメイン名が存在しません';
     return;
   }
   const isNew = result?.address === ADDRESSES[state.type].new;
@@ -158,19 +165,18 @@ function renderWebPreview() {
   preview.dataset.page = page;
 
   if (!result) {
-    $('#web-preview-status').textContent = '未アクセス';
-    $('#web-preview-page').textContent = 'Waiting...';
-    $('#web-preview-address').textContent = 'サイトにアクセスすると表示例が更新されます。';
+    $panel('[data-preview-status]').textContent = '未アクセス';
+    $panel('[data-preview-page]').textContent = 'Waiting...';
+    $panel('[data-preview-address]').textContent = 'サイトにアクセスすると表示例が更新されます。';
     return;
   }
 
-  $('#web-preview-status').textContent = result.source === 'HTTP キャッシュ'
+  $panel('[data-preview-status]').textContent = result.source === 'HTTP キャッシュ'
     ? 'HTTP キャッシュ'
     : 'Web サーバーから取得';
   const pageLabel = isNew ? 'New page' : 'Old page';
-  $('#web-preview-page').textContent = pageLabel;
-  $('#web-preview-address').textContent = `${state.type} ${result.address}`;
-
+  $panel('[data-preview-page]').textContent = pageLabel;
+  $panel('[data-preview-address]').textContent = `${state.type} ${result.address}`;
 }
 
 function line(text) {
@@ -221,22 +227,43 @@ function setScenarioOptionsVisible(visible) {
   $('#scenario-toggle').innerHTML = visible ? '選択内容を隠す <span>↑</span>' : '選択内容を再表示 <span>↓</span>';
 }
 
+function resetComparison(scenario, type) {
+  comparison = createComparison(scenario, type);
+  state = comparison.clients[0];
+}
+
+const visitorPanels = ['A', 'B'].map((name, index) => {
+  const panel = $('#visitor-template').content.firstElementChild.cloneNode(true);
+  panel.setAttribute('aria-label', `利用者 ${name}`);
+  panel.querySelector('[data-visitor-label]').textContent = `利用者 ${name} / VISITOR ${name}`;
+  panel.querySelector('[data-visitor-heading]').textContent = `利用者 ${name} のブラウザー`;
+  for (const [selector, action] of [
+    ['[data-request]', request],
+    ['[data-clear-http]', clearHttp],
+    ['[data-clear]', clearBrowser]
+  ]) {
+    panel.querySelector(selector).addEventListener('click', () => {
+      clientAction(comparison, index, action);
+      render();
+    });
+  }
+  $('#visitors').append(panel);
+  return panel;
+});
+
 $('#scenario-toggle').addEventListener('click', () => {
   setScenarioOptionsVisible($('#scenario-options').hidden);
 });
-$('#request').addEventListener('click', () => { request(state); render(); });
-$('#change').addEventListener('click', () => { change(state); render(); });
-$('#clear').addEventListener('click', () => { clearBrowser(state); render(); });
-$('#clear-http').addEventListener('click', () => { clearHttp(state); render(); });
-$('#reset').addEventListener('click', () => { state = createSimulation(state.scenario, state.type); render(); });
-$$('[data-advance]').forEach(button => button.addEventListener('click', () => { advance(state, Number(button.dataset.advance)); render(); }));
+$('#change').addEventListener('click', () => { sharedAction(comparison, change); render(); });
+$('#reset').addEventListener('click', () => { resetComparison(state.scenario, state.type); render(); });
+$$('[data-advance]').forEach(button => button.addEventListener('click', () => { sharedAction(comparison, advance, Number(button.dataset.advance)); render(); }));
 $$('[data-scenario]').forEach(button => button.addEventListener('click', () => {
-  state = createSimulation(button.dataset.scenario, state.type);
+  resetComparison(button.dataset.scenario, state.type);
   render();
   setScenarioOptionsVisible(false);
 }));
 $$('[data-type]').forEach(button => button.addEventListener('click', () => {
-  state = createSimulation(state.scenario, button.dataset.type);
+  resetComparison(state.scenario, button.dataset.type);
   render();
   setScenarioOptionsVisible(true);
 }));

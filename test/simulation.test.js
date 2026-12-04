@@ -1,6 +1,50 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { ADDRESSES, TTL, advance, change, clearBrowser, clearHttp, createSimulation, describeResult, remaining, request } from '../public/simulation.js';
+import { ADDRESSES, TTL, advance, change, clearBrowser, clearHttp, clientAction, createComparison, createSimulation, describeResult, remaining, request, sharedAction } from '../public/simulation.js';
+
+test('two users share changes and time but independently cache address and delegation answers', () => {
+  for (const scenario of ['address', 'delegation']) {
+    const comparison = createComparison(scenario);
+    const [a, b] = comparison.clients;
+    clientAction(comparison, 0, request);
+    sharedAction(comparison, change);
+    sharedAction(comparison, change);
+    assert.equal(comparison.history.filter(entry => entry.action === '設定を変更').length, 1);
+    clientAction(comparison, 0, clearBrowser);
+    clientAction(comparison, 0, request);
+    clientAction(comparison, 1, request);
+    assert.equal(a.result.address, ADDRESSES.A.old);
+    assert.equal(a.result.reason, 'resolver');
+    assert.equal(b.result.address, ADDRESSES.A.new);
+    assert.equal(b.result.reason, 'authoritative');
+    clientAction(comparison, 0, clearBrowser);
+    assert.notEqual(b.browserHttp, null);
+    sharedAction(comparison, advance, scenario === 'delegation' ? 240 : 120);
+    assert.equal(a.time, b.time);
+    clientAction(comparison, 0, request);
+    assert.equal(a.result.address, ADDRESSES.A.new);
+    assert.match(comparison.history[1].action, /利用者 A/);
+    assert.ok(comparison.history.some(entry => entry.action.startsWith('利用者 B:')));
+    assert.equal(comparison.history.filter(entry => entry.action.startsWith('時間を進める')).length, 1);
+  }
+});
+
+test('negative cache is independent for each user and expires against the shared clock', () => {
+  const comparison = createComparison('negative', 'AAAA');
+  const [a, b] = comparison.clients;
+  clientAction(comparison, 0, request);
+  sharedAction(comparison, change);
+  clientAction(comparison, 1, request);
+  clientAction(comparison, 0, request);
+  assert.equal(a.result.reason, 'negative-cache');
+  assert.equal(b.result.address, ADDRESSES.AAAA.new);
+  assert.equal(b.resolverNegative, null);
+  sharedAction(comparison, advance, 120);
+  clientAction(comparison, 0, request);
+  assert.equal(a.result.address, ADDRESSES.AAAA.new);
+  assert.equal(a.result.time, 120);
+  assert.equal(b.result.time, 0);
+});
 
 test('result guidance distinguishes negative responses and updates after the record is added and the cache expires', () => {
   const state = createSimulation('negative', 'AAAA');
