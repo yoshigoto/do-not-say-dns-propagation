@@ -34,8 +34,8 @@ function render() {
   const isDelegation = state.scenario === 'delegation';
   const isNegative = state.scenario === 'negative';
   $('#scenario-title').textContent = isAddress
-    ? 'Web サーバーの IP アドレスの変更'
-    : isDelegation ? '権威サーバーの移転' : '新しいサイトを公開したのに開けない';
+    ? 'サイトを別の Web サーバーに移転する'
+    : isDelegation ? 'DNS の管理サービスを移行する' : '新しいサイトを公開したのに開けない';
   $('#scenario-description').textContent = isAddress
     ? 'Web サーバーの IP アドレスを変更し、同じ権威サーバー上の A / AAAA リソースレコードを更新します。'
     : isDelegation
@@ -151,6 +151,8 @@ function renderVisitor(state, panel) {
   $panel('[data-result-phenomenon]').textContent = description.phenomenon;
   $panel('[data-result-cause]').textContent = description.cause;
   $panel('[data-result-next]').textContent = description.next;
+  $panel('[data-wording-tip]').hidden = !description.wording;
+  $panel('[data-result-wording]').textContent = description.wording || '';
   if (result?.notFound) {
     preview.classList.remove('focus-path');
     preview.dataset.page = 'not-found';

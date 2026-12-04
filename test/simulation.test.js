@@ -2,6 +2,36 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { ADDRESSES, TTL, advance, change, clearBrowser, clearHttp, clientAction, createComparison, createSimulation, describeResult, remaining, request, sharedAction } from '../public/simulation.js';
 
+test('wording describes the observed source rather than attributing every result to DNS', () => {
+  const state = createSimulation();
+  request(state);
+  assert.equal(describeResult(state).wording, null);
+  change(state);
+  request(state);
+  assert.match(describeResult(state).wording, /HTTP キャッシュ/);
+  clearHttp(state);
+  request(state);
+  assert.match(describeResult(state).wording, /ブラウザーの DNS キャッシュ.*変更前/);
+  clearBrowser(state);
+  request(state);
+  assert.match(describeResult(state).wording, /フルサービスリゾルバー.*変更前/);
+  advance(state, 120);
+  clearBrowser(state);
+  request(state);
+  assert.match(describeResult(state).wording, /権威サーバーから新しい/);
+});
+
+test('wording distinguishes a cached NXDOMAIN from an authoritative response', () => {
+  const state = createSimulation('negative');
+  request(state);
+  change(state);
+  assert.match(describeResult(state).wording, /権威サーバー/);
+  request(state);
+  assert.match(describeResult(state).wording, /以前の応答.*キャッシュ/);
+  advance(state, 120);
+  assert.match(describeResult(state).wording, /以前の応答.*キャッシュ/);
+});
+
 test('two users share changes and time but independently cache address and delegation answers', () => {
   for (const scenario of ['address', 'delegation']) {
     const comparison = createComparison(scenario);
@@ -91,6 +121,7 @@ test('result guidance identifies a cached old delegation even after time advance
   clearBrowser(state);
   request(state);
   assert.match(describeResult(state).cause, /古い委任先のキャッシュ/);
+  assert.match(describeResult(state).wording, /変更前の委任先.*旧権威サーバー/);
   advance(state, 60);
   assert.match(describeResult(state).cause, /古い委任先のキャッシュ/);
 });

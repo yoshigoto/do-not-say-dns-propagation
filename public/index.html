@@ -39,8 +39,8 @@
         </div>
         <div class="scenario-options" id="scenario-options">
           <div class="scenario-list" role="group" aria-label="シナリオ">
-            <button class="scenario" data-scenario="address" aria-pressed="true"><span class="scenario-icon">↗</span><span><strong>Web サーバーの IP アドレスの変更</strong><small>同じ権威サーバーの A / AAAA を更新</small></span><span class="scenario-arrow">↗</span></button>
-            <button class="scenario" data-scenario="delegation" aria-pressed="false"><span class="scenario-icon">⇄</span><span><strong>権威サーバーの移転</strong><small>親ゾーンの委任情報を変更</small></span><span class="scenario-arrow">↗</span></button>
+            <button class="scenario" data-scenario="address" aria-pressed="true"><span class="scenario-icon">↗</span><span><strong>サイトを別の Web サーバーに移転する</strong><small>公開先の IP アドレスを変更</small></span><span class="scenario-arrow">↗</span></button>
+            <button class="scenario" data-scenario="delegation" aria-pressed="false"><span class="scenario-icon">⇄</span><span><strong>DNS の管理サービスを移行する</strong><small>権威サーバーの移転（NS の変更）</small></span><span class="scenario-arrow">↗</span></button>
             <button class="scenario" data-scenario="negative" aria-pressed="false"><span class="scenario-icon">?</span><span><strong>新しいサイトを公開したのに開けない</strong><small>公開前にアクセスした名前を使う場合</small></span><span class="scenario-arrow">↗</span></button>
           </div>
           <div class="record-options">
@@ -56,7 +56,7 @@
 
       <div class="lab">
         <div class="lab-header">
-          <div><div class="section-label"><span>02</span> 動きを観察する</div><h2 id="scenario-title">Web サーバーの IP アドレスの変更</h2><p id="scenario-description"></p></div>
+          <div><div class="section-label"><span>02</span> 動きを観察する</div><h2 id="scenario-title">サイトを別の Web サーバーに移転する</h2><p id="scenario-description"></p></div>
           <div class="clock"><span>SIMULATION TIME</span><strong id="clock">00:00</strong></div>
         </div>
         <div class="instructions" aria-label="操作手順">
@@ -114,7 +114,12 @@
                 <dt>原因</dt><dd data-result-cause>アクセス後に、表示の理由を確認できます。</dd>
                 <dt>次の確認</dt><dd data-result-next>「サイトにアクセス」を押してください。</dd>
               </dl>
+              <div class="wording-tip" data-wording-tip hidden>
+                <strong>「DNS浸透」を使わない伝え方</strong>
+                <p data-result-wording></p>
+              </div>
             </div>
+            <a class="real-world-link" href="#real-world-checks">実環境の調査方法を見る</a>
             <div class="cache-summary">
               <div class="cache-summary-heading">ブラウザーキャッシュ</div>
               <div class="cache-summary-status" data-browser-cache aria-live="polite"></div>
@@ -152,6 +157,29 @@
         <p><strong>04 / 実際の環境</strong>ネガティブキャッシュではフルサービスリゾルバーの NXDOMAIN キャッシュのみを扱い、ブラウザー側の失敗結果キャッシュは再現しません。HTTP キャッシュが有効な間は DNS 問い合わせを行いませんが、実際にはブラウザーや OS のキャッシュ、既存の通信接続の再利用なども影響します。キャッシュや TTL の扱いは実装や設定によって異なります。実運用で権威サーバーを移転する際は、新サーバーのゾーンデータを整え、旧・新サーバーが同じ応答を返す期間を設け、親ゾーンの委任情報や必要なグルーレコードも考慮してください。</p>
       </div>
       <p>※DNS 用語は <a href="https://jprs.jp/glossary/">JPRS 用語辞典</a> と <a href="https://www.rfc-editor.org/rfc/rfc9499.html">RFC 9499: DNS Terminology</a> を参考にしています。</p>
+    </section>
+    <section class="real-world-checks" id="real-world-checks" aria-labelledby="real-world-heading">
+      <h2 id="real-world-heading">実際の環境で確認する</h2>
+      <p>次は実際の環境を調査するための入り口です。デモとは異なり、結果はネットワークや設定によって変わります。</p>
+      <ol>
+        <li>
+          <h3>利用しているリゾルバーの DNS 応答を確認する</h3>
+          <p>端末の <code>dig</code> で問い合わせます。<code>www.example.com</code> は調査する名前に置き換えてください。IPv6 も使う場合は <code>A</code> を <code>AAAA</code> に変えて確認します。</p>
+          <pre><code>dig www.example.com A +noall +comments +answer +authority</code></pre>
+          <p>応答の IP アドレスと TTL、<code>status</code>（NXDOMAIN など）を確認します。NXDOMAIN は名前が存在しないという応答です。NOERROR でも該当するレコードがない場合があり、同じ意味ではありません。<code>dig</code> の問い合わせ先は端末の設定によります。ブラウザーの Secure DNS など、実際にサイトを開く際に使うリゾルバーとは異なる場合があります。</p>
+        </li>
+        <li>
+          <h3>権威サーバーの応答と比べる</h3>
+          <p>DNS 管理画面などで対象のゾーンの権威サーバーを確認し、次の <code>ns1.example.net</code> と名前を実際の値に置き換えます。複数ある場合はそれぞれを確認してください。</p>
+          <pre><code>dig @ns1.example.net www.example.com A +norecurse +noall +comments +answer +authority</code></pre>
+          <p>応答の <code>aa</code> フラグと内容を確認します。両者が違えばキャッシュが原因の可能性はありますが、委任先や権威サーバー間の設定、ネットワークごとの応答の違いなども確認が必要です。応答がない場合は接続やサーバー設定も確認してください。</p>
+        </li>
+        <li>
+          <h3>DNS の応答が期待どおりなら、Web 側も確認する</h3>
+          <p>ブラウザーの開発者ツールでネットワークを確認し、HTTP キャッシュを無効にして再読み込みした結果と比較します。操作方法や有効な範囲はブラウザーによって異なります。DNS が正しくても、CDN やサーバーのキャッシュ、サービスワーカー、接続の再利用などが影響することがあります。</p>
+        </li>
+      </ol>
+      <p>観察した結果に合わせて「DNS が浸透していない」ではなく、「リゾルバーに以前の応答が残っている」「HTTP キャッシュのページを表示している」などと伝えます。原因を確認できていない場合は断定せず、問い合わせ先と応答を共有してください。</p>
     </section>
   </main>
   <footer class="footer">

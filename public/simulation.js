@@ -66,6 +66,11 @@ export function describeResult(state) {
       cause: result.reason === 'negative-cache'
         ? '「名前が存在しない」という応答がフルサービスリゾルバーのネガティブキャッシュから返されました。'
         : '権威サーバーから「名前が存在しない」という応答が返り、フルサービスリゾルバーに保存されました。',
+      wording: state.changed
+        ? result.reason === 'negative-cache'
+          ? '「名前が存在しない」という以前の応答が、フルサービスリゾルバーのキャッシュから返されました。'
+          : '前回のアクセスでは、権威サーバーから「名前が存在しない」という応答が返されました。'
+        : null,
       next: !state.changed
         ? `「${state.type} レコードを追加する」を押して、もう一度アクセスしてください。`
         : seconds
@@ -76,16 +81,23 @@ export function describeResult(state) {
 
   const isNew = result.address === ADDRESSES[state.type].new;
   let cause;
+  let wording;
   if (result.reason === 'http') {
     cause = 'ブラウザーの HTTP キャッシュに保存されたページを表示しました。このアクセスでは DNS に問い合わせていません。';
+    wording = 'ブラウザーの HTTP キャッシュに保存されたページが表示されました。';
   } else if (result.reason === 'browser-dns') {
     cause = 'ブラウザーの DNS キャッシュに保存された IP アドレスを使ってページを取得しました。';
+    wording = `ブラウザーの DNS キャッシュに保存された${isNew ? '新しい' : '変更前の'} IP アドレスが使われました。`;
   } else if (result.reason === 'resolver') {
     cause = 'フルサービスリゾルバーのキャッシュに保存された IP アドレスを使ってページを取得しました。';
+    wording = `フルサービスリゾルバーが、キャッシュに保存された${isNew ? '新しい' : '変更前の'} IP アドレスを返しました。`;
   } else {
     cause = result.cachedOldDelegation
       ? '古い委任先のキャッシュを使って旧権威サーバーに問い合わせ、IP アドレスを取得しました。'
       : '権威サーバーから IP アドレスを取得してページを表示しました。';
+    wording = result.cachedOldDelegation
+      ? 'キャッシュに残った変更前の委任先を使い、旧権威サーバーから IP アドレスを取得しました。'
+      : `権威サーバーから${isNew ? '新しい' : '変更前の'} IP アドレスを取得しました。`;
   }
 
   let next;
@@ -108,6 +120,7 @@ export function describeResult(state) {
   return {
     phenomenon: isNew ? '新しいページが表示されました。' : '変更前のページが表示されました。',
     cause,
+    wording: state.changed ? wording : null,
     next
   };
 }
