@@ -1,0 +1,33 @@
+#!/bin/sh
+
+# PROVIDE: do_not_say_dns_propagation
+# REQUIRE: NETWORKING
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name="do_not_say_dns_propagation"
+rcvar="do_not_say_dns_propagation_enable"
+
+load_rc_config "$name"
+
+: ${do_not_say_dns_propagation_enable:="NO"}
+: ${do_not_say_dns_propagation_node:="/usr/local/bin/node"}
+: ${do_not_say_dns_propagation_script:="server.js"}
+: ${do_not_say_dns_propagation_pidfile:="/var/run/${name}.pid"}
+: ${do_not_say_dns_propagation_log:="/var/log/${name}.log"}
+
+user_name="www"
+PORT=3003
+export PORT
+pidfile="${do_not_say_dns_propagation_pidfile}"
+logfile="${do_not_say_dns_propagation_log}"
+command="/usr/sbin/daemon"
+command_args="-f -p ${pidfile} -u ${user_name} -o ${logfile} ${do_not_say_dns_propagation_node} ${do_not_say_dns_propagation_script}"
+stop_cmd="${name}_stop"
+
+do_not_say_dns_propagation_stop() {
+	test -e ${pidfile} && kill "$(cat ${pidfile})"
+}
+
+run_rc_command "$1"

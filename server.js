@@ -9,7 +9,7 @@ const files = {
   '/simulation.js': ['simulation.js', 'text/javascript; charset=utf-8']
 };
 const host = process.env.HOST || '127.0.0.1';
-const port = Number(process.env.PORT || 3000);
+const port = Number(process.env.PORT || 3003);
 
 createServer(async (request, response) => {
   let path;
