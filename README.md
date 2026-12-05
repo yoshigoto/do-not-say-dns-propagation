@@ -19,17 +19,17 @@ pkg install node npm
 npm start
 ```
 
-既定では `127.0.0.1:3000` で HTTP を待ち受けます。変更する場合は `HOST` と `PORT` を指定します。
+既定では `127.0.0.1:3003` で HTTP を待ち受けます。変更する場合は `HOST` と `PORT` を指定します。
 
 ```sh
-HOST=127.0.0.1 PORT=3000 npm start
+HOST=127.0.0.1 PORT=3003 npm start
 ```
 
-ブラウザーで `http://127.0.0.1:3000/` にアクセスします。別ホストから公開する場合は Node.js をループバックで待ち受けさせ、別途用意した Nginx で HTTPS を終端してください。例えば、証明書とドメインを用意したうえで、Nginx の HTTPS `server` ブロックに以下を設定します。
+ブラウザーで `http://127.0.0.1:3003/` にアクセスします。別ホストから公開する場合は Node.js をループバックで待ち受けさせ、別途用意した Nginx で HTTPS を終端してください。例えば、証明書とドメインを用意したうえで、Nginx の HTTPS `server` ブロックに以下を設定します。
 
 ```nginx
 location / {
-    proxy_pass http://127.0.0.1:3000;
+    proxy_pass http://127.0.0.1:3003;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Proto $scheme;
 }
