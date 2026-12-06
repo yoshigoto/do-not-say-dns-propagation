@@ -3,6 +3,18 @@
 # PROVIDE: do_not_say_dns_propagation
 # REQUIRE: NETWORKING
 # KEYWORD: shutdown
+#
+# Add the following lines to /etc/rc.conf to enable do_not_say_dns_propagation:
+#
+# do_not_say_dns_propagation_enable="YES"
+# do_not_say_dns_propagation_env="HOST=127.0.0.1 PORT=3003"
+#
+# do_not_say_dns_propagation_env:     Environment variables (HOST, PORT)
+# do_not_say_dns_propagation_chdir:   Application directory (default: /usr/local/www/do-not-say-dns-propagation)
+# do_not_say_dns_propagation_node:    Path to node (default: /usr/local/bin/node)
+# do_not_say_dns_propagation_script:  Script to run (default: server.js)
+# do_not_say_dns_propagation_log:     Log file (default: /var/log/do_not_say_dns_propagation.log)
+# do_not_say_dns_propagation_pidfile: PID file (default: /var/run/do_not_say_dns_propagation.pid)
 
 . /etc/rc.subr
 
@@ -12,14 +24,13 @@ rcvar="do_not_say_dns_propagation_enable"
 load_rc_config "$name"
 
 : ${do_not_say_dns_propagation_enable:="NO"}
+: ${do_not_say_dns_propagation_chdir:="/usr/local/www/do-not-say-dns-propagation"}
 : ${do_not_say_dns_propagation_node:="/usr/local/bin/node"}
 : ${do_not_say_dns_propagation_script:="server.js"}
 : ${do_not_say_dns_propagation_pidfile:="/var/run/${name}.pid"}
 : ${do_not_say_dns_propagation_log:="/var/log/${name}.log"}
 
 user_name="www"
-PORT=3003
-export PORT
 pidfile="${do_not_say_dns_propagation_pidfile}"
 logfile="${do_not_say_dns_propagation_log}"
 command="/usr/sbin/daemon"

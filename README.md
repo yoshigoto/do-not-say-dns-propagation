@@ -35,6 +35,33 @@ location / {
 }
 ```
 
+### FreeBSD (rc.d)
+
+FreeBSD 向けの rc.d スクリプトを `FreeBSD/rc.d/do_not_say_dns_propagation` に用意しています。アプリケーションを `/usr/local/www/do-not-say-dns-propagation` に配置し、スクリプトを `/usr/local/etc/rc.d/` にコピーして有効にします。
+
+```sh
+cp FreeBSD/rc.d/do_not_say_dns_propagation /usr/local/etc/rc.d/
+chmod 555 /usr/local/etc/rc.d/do_not_say_dns_propagation
+sysrc do_not_say_dns_propagation_enable=YES
+service do_not_say_dns_propagation start
+```
+
+ポート番号などの環境変数は、`/etc/rc.conf` の `do_not_say_dns_propagation_env` に空白区切りで指定します。rc.subr が、指定した環境変数を設定してから起動します。
+
+```sh
+sysrc do_not_say_dns_propagation_env="HOST=127.0.0.1 PORT=3003"
+service do_not_say_dns_propagation restart
+```
+
+| rc.conf の変数 | 既定値 | 内容 |
+| --- | --- | --- |
+| `do_not_say_dns_propagation_env` | (なし) | 起動時に設定する環境変数 (`HOST`, `PORT`) |
+| `do_not_say_dns_propagation_chdir` | `/usr/local/www/do-not-say-dns-propagation` | アプリケーションのディレクトリ |
+| `do_not_say_dns_propagation_node` | `/usr/local/bin/node` | Node.js の実行ファイル |
+| `do_not_say_dns_propagation_script` | `server.js` | 起動するスクリプト |
+| `do_not_say_dns_propagation_log` | `/var/log/do_not_say_dns_propagation.log` | ログファイル |
+| `do_not_say_dns_propagation_pidfile` | `/var/run/do_not_say_dns_propagation.pid` | PID ファイル |
+
 ## 使い方
 
 1. シナリオとレコードタイプを選び、利用者 A の「サイトにアクセス」でキャッシュを作ります。
